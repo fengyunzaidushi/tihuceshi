@@ -43,9 +43,12 @@ export function endpointFor(value: string) {
 export function validate(config: Config) {
   const errors: Partial<Record<keyof Config, string>> = {};
   const key = config.apiKey.trim();
+  const endpoint = endpointFor(config.baseUrl);
   if (!config.baseUrl.trim()) errors.baseUrl = "请输入中转站的 Base URL";
-  else if (!endpointFor(config.baseUrl))
+  else if (!endpoint)
     errors.baseUrl = "请使用 HTTPS 地址，不要包含账号、查询参数或锚点";
+  else if (typeof location !== "undefined" && endpoint.origin === location.origin)
+    errors.baseUrl = "请填写中转站地址，不能向本站发送 API Key";
   if (!key) errors.apiKey = "请输入 API Key";
   else if (!/^[\x21-\x7e]+$/.test(key)) errors.apiKey = "密钥不能包含空格或非英文符号";
   if (!config.model.trim()) errors.model = "请输入中转站提供的模型 ID";

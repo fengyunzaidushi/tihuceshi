@@ -4,13 +4,14 @@ import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BookOpen, History, Moon, Sun } from "lucide-react";
 import { Connection } from "@/components/connection";
+import { useConnection } from "@/components/use-connection";
 import { QuestionList, QuestionPreview } from "@/components/questions";
 import { Results } from "@/components/results";
 import { Dialog, Guide, HistoryList } from "@/components/dialog";
 import { banks, type Bank, type Question } from "@/lib/banks";
-import { defaults, runBenchmark, validate, type Config, type Report } from "@/lib/benchmark";
+import { runBenchmark, validate, type Config, type Report } from "@/lib/benchmark";
 import {
-  readConnection, readDarkMode, readHistory, saveConnection, saveDarkMode, saveHistory, saveReport,
+  readDarkMode, readHistory, saveDarkMode, saveHistory, saveReport,
 } from "@/lib/storage";
 
 type Overlay = "guide" | "history" | Question | null;
@@ -26,8 +27,8 @@ const subscribe = () => () => {};
 export default function Home() {
   // Keep the server snapshot free of browser-only values through hydration.
   const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
-  const [connection, setConfig] = useState(readConnection);
-  const config = hydrated ? connection : defaults;
+  const connection = useConnection();
+  const { config, restoring } = connection;
   const [errors, setErrors] = useState<ReturnType<typeof validate>>({});
   const [bank, setBank] = useState(banks[0]);
   const [selected, setSelected] = useState(() => bank.questions.map((q) => q.id));
@@ -38,7 +39,6 @@ export default function Home() {
   const [dark, setDark] = useState(readDarkMode);
   const [notice, setNotice] = useState("");
   const active = useRef<AbortController | null>(null);
-  const keyTarget = useRef(connection.baseUrl);
   const invalidField = useRef("");
 
   useEffect(() => () => active.current?.abort(), []);
@@ -56,37 +56,33 @@ export default function Home() {
   }
 
   function update(field: keyof Config, value: string) {
-    const next = { ...config, [field]: value };
-    if (field === "baseUrl" && keyTarget.current && keyTarget.current !== value) {
-      next.apiKey = "";
-      keyTarget.current = "";
-      setNotice("已更换接口地址，请重新填写密钥。");
-    }
-    if (field === "baseUrl" || field === "apiKey") saveConnection();
-    if (field === "apiKey") setNotice("");
-    setConfig(next);
+    connection.update(field, value);
     setErrors({ ...errors, [field]: undefined });
   }
 
   function reset() {
-    keyTarget.current = "";
-    setConfig(defaults);
+    connection.reset();
     setErrors({});
-    setNotice(saveConnection() ? "" : "浏览器存储不可用，请关闭标签页以清除会话。");
+    setNotice("");
   }
 
-  async function start(questions: Question[]) {
-    if (active.current || !questions.length) return;
-    setOverlay(null);
+  function prepareConnection() {
+    if (active.current || restoring) return false;
     const issues = validate(config);
     setErrors(issues);
     invalidField.current = Object.keys(issues)[0] || "";
-    if (invalidField.current) return;
+    if (invalidField.current) return false;
+    connection.rememberCurrent();
+    return true;
+  }
+
+  async function start(questions: Question[]) {
+    setOverlay(null);
+    if (!questions.length || !prepareConnection()) return;
     const controller = new AbortController();
     active.current = controller;
     setHistory(readHistory());
-    keyTarget.current = config.baseUrl;
-    setNotice(saveConnection(config) ? "" : "会话存储不可用，刷新后需重新填写接口配置。");
+    setNotice("");
     setRunning(true);
     try {
       const task = runBenchmark(config, bank, questions, controller.signal, setReport);
@@ -162,10 +158,11 @@ export default function Home() {
         </div>
 
         <div className="workspace">
-          <Connection config={config} errors={errors} running={running} update={update} reset={reset}
+          <Connection connection={connection} errors={errors} running={running} update={update} reset={reset}
+            save={prepareConnection}
             selectedCount={selected.length} showHelp={() => setOverlay("guide")} stop={stop}
             start={() => start(bank.questions.filter((q) => selected.includes(q.id)))} />
-          <QuestionList bank={bank} selected={selected} running={running} changeBank={changeBank}
+          <QuestionList bank={bank} selected={selected} running={running || restoring} changeBank={changeBank}
             onSelect={setSelected} preview={setOverlay} single={single} />
         </div>
         {notice && <p role="status" className="notice">{notice}</p>}
@@ -181,7 +178,7 @@ export default function Home() {
       )}
       {overlay && typeof overlay === "object" && (
         <Dialog title="题目详情" close={close}>
-          <QuestionPreview question={overlay} single={() => single(overlay)} running={running} />
+          <QuestionPreview question={overlay} single={() => single(overlay)} running={running || restoring} />
         </Dialog>
       )}
     </div>

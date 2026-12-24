@@ -169,3 +169,15 @@ test("comparison uses graded, matching prompts and reference answers on both sid
     { title: logic.title, current: "failed", previous: "passed" },
   ]);
 });
+
+test("the testing site itself is never a valid relay destination", async (t) => {
+  const mock = t.mock.method(globalThis, "fetch", () => { throw new Error("unexpected request"); });
+  globalThis.location = new URL("https://relay.example/");
+  try {
+    assert.match(validate(config).baseUrl, /本站/);
+    await assert.rejects(run([logic]));
+    assert.equal(mock.mock.callCount(), 0);
+  } finally {
+    delete globalThis.location;
+  }
+});

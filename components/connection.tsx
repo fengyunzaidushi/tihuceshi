@@ -4,6 +4,7 @@ import {
   ShieldCheck, SlidersHorizontal, Square,
 } from "lucide-react";
 import { modelNames, type Config } from "@/lib/benchmark";
+import type { useConnection } from "./use-connection";
 
 function ModelMark() {
   return (
@@ -16,9 +17,10 @@ function ModelMark() {
 }
 
 export function Connection({
-  config, errors, selectedCount, running, update, reset, start, stop, showHelp,
+  connection, errors, selectedCount, running, update, reset, save, start, stop, showHelp,
 }: {
-  config: Config;
+  connection: ReturnType<typeof useConnection>;
+  save: () => void;
   errors: Partial<Record<keyof Config, string>>;
   selectedCount: number;
   running: boolean;
@@ -28,6 +30,8 @@ export function Connection({
   stop: () => void;
   showHelp: () => void;
 }) {
+  const { config, remember, saved, warning, restoring, changeRemember } = connection;
+  const disabled = running || restoring;
   const [visible, setVisible] = useState(false);
   const [typingModel, setTypingModel] = useState(false);
   const custom = typingModel || !modelNames.includes(config.model);
@@ -40,7 +44,7 @@ export function Connection({
     <section className="card connection" aria-labelledby="connection-title">
       <div className="card-heading">
         <h2 id="connection-title"><SlidersHorizontal />API 配置</h2>
-        <button type="button" className="text-button reset" disabled={running}
+        <button type="button" className="text-button reset" disabled={disabled} title="清除本机保存的接口配置和密钥"
           onClick={() => { reset(); setVisible(false); setTypingModel(false); }}>
           <RotateCcw size={15} />重置
         </button>
@@ -57,31 +61,45 @@ export function Connection({
             <Link2 size={19} />
             <input type="url" id="baseUrl" placeholder="https://api.example.com/v1"
               value={config.baseUrl} onChange={(e) => update("baseUrl", e.target.value)}
-              required spellCheck={false} autoCapitalize="off" disabled={running}
+              required spellCheck={false} autoCapitalize="off" disabled={disabled}
               aria-invalid={!!errors.baseUrl} aria-describedby={errors.baseUrl ? "url-error" : undefined} />
           </div>
           {errors.baseUrl && <p role="alert" className="error" id="url-error">{errors.baseUrl}</p>}
         </div>
         <div className="field">
-          <div className="label-line"><label htmlFor="apiKey">API Key</label></div>
+          <div className="label-line">
+            <label htmlFor="apiKey">API Key</label>
+            <div className="remember-options">
+              {remember && saved && <span role="status">已保存</span>}
+              {remember && !saved && config.apiKey && !running && (
+                <button type="button" className="text-button" onClick={save}>立即保存</button>
+              )}
+              <label title="开始测试时加密保存。取消勾选可删除本机保存的密钥。">
+                <input type="checkbox" checked={remember} disabled={disabled}
+                  onChange={(event) => changeRemember(event.target.checked)} />
+                在本机记住密钥
+              </label>
+            </div>
+          </div>
           <div className="input-shell">
             <KeyRound size={17} />
             <input type={visible ? "text" : "password"} id="apiKey" placeholder="sk-..."
               required value={config.apiKey} onChange={(e) => update("apiKey", e.target.value)}
-              spellCheck={false} autoComplete="off" autoCapitalize="off" disabled={running}
+              spellCheck={false} autoComplete="off" autoCapitalize="off" disabled={disabled}
               aria-invalid={!!errors.apiKey} aria-describedby={errors.apiKey ? "key-error" : undefined} />
-            <button className="icon-button" type="button" aria-label={visible ? "隐藏密钥" : "显示密钥"}
+            <button className="icon-button" type="button" disabled={restoring} aria-label={visible ? "隐藏密钥" : "显示密钥"}
               aria-pressed={visible} onClick={() => setVisible(!visible)}>
               {visible ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>
           {errors.apiKey && <p role="alert" className="error" id="key-error">{errors.apiKey}</p>}
+          {warning && <p role="alert" className="error">{warning}</p>}
         </div>
         <div className="field">
           <div className="label-line"><label htmlFor="modelSelect">测试模型</label></div>
           <div className="input-shell model-select">
             <ModelMark />
-            <select id="modelSelect" value={custom ? "" : config.model} disabled={running}
+            <select id="modelSelect" value={custom ? "" : config.model} disabled={disabled}
               onChange={(e) => { setTypingModel(!e.target.value); update("model", e.target.value); }}>
               {modelNames.map((name) => <option value={name} key={name}>{name.toUpperCase()}</option>)}
               <option value="">自定义模型 ID</option>
@@ -91,7 +109,7 @@ export function Connection({
           {custom && (
             <div className="input-shell custom-model">
               <input type="text" id="model" aria-label="自定义模型 ID" spellCheck={false}
-                placeholder="输入模型 ID" disabled={running} value={config.model}
+                placeholder="输入模型 ID" disabled={disabled} value={config.model}
                 aria-invalid={!!errors.model} onChange={(e) => update("model", e.target.value)} />
             </div>
           )}
@@ -103,12 +121,12 @@ export function Connection({
               <Square size={15} fill="currentColor" />停止测试
             </button>
           ) : (
-            <button type="submit" className="primary" disabled={!selectedCount}>
+            <button type="submit" className="primary" disabled={restoring || !selectedCount}>
               <Play size={17} fill="currentColor" strokeWidth={2.5} />
               {selectedCount ? <>开始测试 <span className="count">({selectedCount} 题)</span></> : "请先选择题目"}
             </button>
           )}
-          <p className="privacy"><ShieldCheck size={16} />API Key 仅保存在当前浏览器中</p>
+          <p className="privacy"><ShieldCheck size={16} />密钥仅发往指定中转站，不上传本站</p>
         </div>
       </form>
     </section>

@@ -161,6 +161,11 @@ h2 svg { width: 21px; height: 21px; }
 .connection form { display: flex; flex-direction: column; flex: 1; padding-top: 23px; gap: 21px; }
 .label-line { gap: 6px; margin-bottom: 8px; }
 .label-line label { font-weight: 500; color: var(--text); }
+.remember-options, .remember-options label { display: flex; align-items: center; }
+.remember-options { margin-left: auto; font-size: 12px; gap: 12px; color: var(--good); }
+.remember-options .text-button { padding: 0; font-size: inherit; }
+.remember-options label { gap: 5px; color: var(--muted); font-weight: 400; cursor: pointer; }
+.remember-options input { margin: 0; width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; }
 .help { color: var(--icon); }
 .input-shell {
   position: relative;
