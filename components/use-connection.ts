@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { defaults, validate, type Config } from "@/lib/benchmark";
+import { defaults, fetchModels, validate, type Config } from "@/lib/benchmark";
 import { readConnection, saveConnection, takeSessionConnection } from "@/lib/storage";
 
 export function useConnection() {
@@ -8,6 +8,10 @@ export function useConnection() {
   const [restoring, setRestoring] = useState(true);
   const [saved, setSaved] = useState<Config | null>(null);
   const [warning, setWarning] = useState("");
+  const [models, setModels] = useState<string[]>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [modelError, setModelError] = useState("");
+  const modelRequest = useRef<AbortController | null>(null);
   const keyTarget = useRef("");
   const hasStoredKey = useRef(false);
   const revision = useRef(0);
@@ -31,8 +35,42 @@ export function useConnection() {
     }).finally(() => {
       if (!cancelled) setRestoring(false);
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      modelRequest.current?.abort();
+    };
   }, []);
+
+  function cancelModels() {
+    modelRequest.current?.abort();
+    modelRequest.current = null;
+    setLoadingModels(false);
+    setModelError("");
+  }
+
+  async function loadModels() {
+    if (restoring || modelRequest.current) return false;
+    const request = new AbortController();
+    modelRequest.current = request;
+    keyTarget.current = config.baseUrl;
+    setLoadingModels(true);
+    setModelError("");
+    const result = await fetchModels(config, request.signal);
+    if (request.signal.aborted) return false;
+    modelRequest.current = null;
+    setLoadingModels(false);
+    if (!result.models) {
+      setModelError(result.error);
+      return false;
+    }
+    setModels(result.models);
+    return true;
+  }
+
+  function clearModels() {
+    cancelModels();
+    setModels([]);
+  }
 
   function persist(next: Config | null, enabled: boolean) {
     const task = ++revision.current;
@@ -70,11 +108,15 @@ export function useConnection() {
       next.apiKey = "";
       keyTarget.current = "";
     }
-    if (field !== "model" && hasStoredKey.current) persist(null, true);
+    if (field !== "model") {
+      clearModels();
+      if (hasStoredKey.current) persist(null, true);
+    }
     setConfig(next);
   }
 
   function reset() {
+    clearModels();
     keyTarget.current = "";
     setConfig(defaults);
     persist(null, remember);
@@ -82,6 +124,7 @@ export function useConnection() {
 
   return {
     config, update, reset, restoring, remember, changeRemember, rememberCurrent,
+    models, modelError, loadingModels, loadModels, cancelModels,
     saved: saved === config, warning,
   };
 }

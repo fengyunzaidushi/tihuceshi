@@ -9,7 +9,7 @@ import { QuestionList, QuestionPreview } from "@/components/questions";
 import { Results } from "@/components/results";
 import { Dialog, Guide, HistoryList } from "@/components/dialog";
 import { banks, type Bank, type Question } from "@/lib/banks";
-import { runBenchmark, validate, type Config, type Report } from "@/lib/benchmark";
+import { runBenchmark, validate, validateCredentials, type Config, type Report } from "@/lib/benchmark";
 import {
   readDarkMode, readHistory, saveDarkMode, saveHistory, saveReport,
 } from "@/lib/storage";
@@ -28,7 +28,7 @@ export default function Home() {
   // Keep the server snapshot free of browser-only values through hydration.
   const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
   const connection = useConnection();
-  const { config, restoring } = connection;
+  const { config, restoring, loadingModels } = connection;
   const [errors, setErrors] = useState<ReturnType<typeof validate>>({});
   const [bank, setBank] = useState(banks[0]);
   const [selected, setSelected] = useState(() => bank.questions.map((q) => q.id));
@@ -66,12 +66,19 @@ export default function Home() {
     setNotice("");
   }
 
-  function prepareConnection() {
-    if (active.current || restoring) return false;
-    const issues = validate(config);
+  function checkFields(issues: ReturnType<typeof validate>) {
     setErrors(issues);
     invalidField.current = Object.keys(issues)[0] || "";
-    if (invalidField.current) return false;
+    return !invalidField.current;
+  }
+
+  async function loadModels() {
+    if (active.current || !checkFields(validateCredentials(config))) return false;
+    return connection.loadModels();
+  }
+
+  function prepareConnection() {
+    if (active.current || restoring || loadingModels || !checkFields(validate(config))) return false;
     connection.rememberCurrent();
     return true;
   }
@@ -159,10 +166,10 @@ export default function Home() {
 
         <div className="workspace">
           <Connection connection={connection} errors={errors} running={running} update={update} reset={reset}
-            save={prepareConnection}
+            save={prepareConnection} loadModels={loadModels}
             selectedCount={selected.length} showHelp={() => setOverlay("guide")} stop={stop}
             start={() => start(bank.questions.filter((q) => selected.includes(q.id)))} />
-          <QuestionList bank={bank} selected={selected} running={running || restoring} changeBank={changeBank}
+          <QuestionList bank={bank} selected={selected} running={running || restoring || loadingModels} changeBank={changeBank}
             onSelect={setSelected} preview={setOverlay} single={single} />
         </div>
         {notice && <p role="status" className="notice">{notice}</p>}
@@ -178,7 +185,7 @@ export default function Home() {
       )}
       {overlay && typeof overlay === "object" && (
         <Dialog title="题目详情" close={close}>
-          <QuestionPreview question={overlay} single={() => single(overlay)} running={running || restoring} />
+          <QuestionPreview question={overlay} single={() => single(overlay)} running={running || restoring || loadingModels} />
         </Dialog>
       )}
     </div>

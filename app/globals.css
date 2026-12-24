@@ -161,6 +161,7 @@ h2 svg { width: 21px; height: 21px; }
 .connection form { display: flex; flex-direction: column; flex: 1; padding-top: 23px; gap: 21px; }
 .label-line { gap: 6px; margin-bottom: 8px; }
 .label-line label { font-weight: 500; color: var(--text); }
+.protocol-label { margin-left: auto; font-size: 12px; color: var(--muted); }
 .remember-options, .remember-options label { display: flex; align-items: center; }
 .remember-options { margin-left: auto; font-size: 12px; gap: 12px; color: var(--good); }
 .remember-options .text-button { padding: 0; font-size: inherit; }
@@ -197,9 +198,11 @@ input::placeholder { opacity: 1; color: var(--placeholder); }
 }
 .input-shell .icon-button { position: absolute; right: 7px; }
 #apiKey { padding-right: 48px; }
+.model-label .text-button { margin-left: auto; padding: 0; gap: 5px; }
+.model-count { background: var(--chip); color: var(--muted); font-size: 12px; padding: 1px 7px; gap: 4px; border-radius: 6px; }
 .model-select { color: var(--ink); }
 .model-select svg:last-child { position: absolute; right: 14px; color: var(--text); pointer-events: none; }
-.model-select select { font-weight: 500; padding-right: 43px; }
+.model-select select { font-weight: 500; min-width: 0; padding-right: 43px; text-overflow: ellipsis; }
 .custom-model { margin-top: 10px; }
 .custom-model input { padding-left: 14px; }
 .form-bottom { margin-top: auto; padding-top: 6px; }
@@ -390,6 +393,24 @@ dialog::backdrop { background: rgba(17, 24, 39, .36); backdrop-filter: blur(3px)
   border-bottom: 1px solid var(--line);
 }
 .dialog-content .icon-button { margin-right: -6px; }
+.model-search { margin-top: 20px; }
+.model-summary { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; font-size: 13px; color: var(--muted); gap: 6px; flex-wrap: wrap; }
+.model-list { max-height: min(45dvh, 390px); overflow-y: auto; overscroll-behavior: contain; }
+.model-list button {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  justify-content: space-between;
+  border-radius: 8px;
+  font-weight: 500;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.model-list button:hover { background: var(--chip); }
+.model-list button:focus-visible { outline-offset: -3px; }
+.model-list button[aria-pressed="true"], .model-count:hover:not(:disabled) { color: var(--accent-ink); background: var(--soft); }
+.model-list p { text-align: center; padding: 28px 0; color: var(--muted); }
 .preview-heading { gap: 12px; margin: 20px 0 16px; }
 h3 { font-size: 16px; font-weight: 600; }
 .dialog-actions { flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 26px; }

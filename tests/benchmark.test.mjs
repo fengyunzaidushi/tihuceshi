@@ -9,6 +9,13 @@ const [drawing, logic, math] = bank.questions;
 const run = (questions, signal = new AbortController().signal, update = () => {}) =>
   runBenchmark(config, bank, questions, signal, update);
 
+function textResponse(text, model = "returned") {
+  return Response.json({
+    status: "completed", model, usage: { total_tokens: 17 },
+    output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text }] }],
+  });
+}
+
 test("each version has unique prompts and a question per skill", () => {
   const all = banks.flatMap((b) => b.questions);
   assert.equal(new Set(all.map((q) => q.id)).size, all.length);
@@ -19,12 +26,12 @@ test("each version has unique prompts and a question per skill", () => {
   }
 });
 
-test("normalizes URL roots, base paths and full endpoints", () => {
-  for (const url of ["https://relay.example", "https://relay.example/v1///", "https://relay.example/v1/chat/completions/"]) {
-    assert.equal(endpointFor(url).href, "https://relay.example/v1/chat/completions");
+test("uses Responses for roots, base paths, full endpoints and old saved chat URLs", () => {
+  for (const path of ["", "/v1///", "/v1/chat/completions/", "/v1/models", "/v1/responses/"]) {
+    assert.equal(endpointFor("https://relay.example" + path).href, "https://relay.example/v1/responses");
   }
-  assert.equal(endpointFor("http://127.0.0.1:5100/api/").pathname, "/api/chat/completions");
-  assert.equal(endpointFor(" https://relay.example/openai/v1 ").pathname, "/openai/v1/chat/completions");
+  assert.equal(endpointFor("http://127.0.0.1:5100/api/").pathname, "/api/responses");
+  assert.equal(endpointFor(" https://relay.example/openai/v1 ").pathname, "/openai/v1/responses");
 });
 
 test("invalid or insecure configuration produces no request", async (t) => {
@@ -62,19 +69,22 @@ test("only sends selected prompts directly and never includes a key in the repor
   const updates = [];
   t.mock.method(globalThis, "fetch", async (url, init) => {
     const body = JSON.parse(init.body);
-    sent.push(body.messages[0].content);
-    assert.equal(url.href, "https://relay.example/v1/chat/completions");
+    sent.push(body.input);
+    assert.equal(url.href, "https://relay.example/v1/responses");
     assert.equal(init.method, "POST");
     assert.equal(init.headers.Authorization, "Bearer " + config.apiKey);
     assert.equal(init.redirect, "error");
     assert.equal(init.credentials, "omit");
     assert.equal(init.referrerPolicy, "no-referrer");
-    assert.equal(body.messages.length, 1);
+    assert.equal(body.messages, undefined);
+    assert.equal(body.store, false);
+    assert.equal(body.stream, false);
     assert.equal(body.model, config.model);
-    return Response.json({ model: "returned", choices: [{ message: { content: replies.shift() } }], usage: { total_tokens: 17 } });
+    return textResponse(replies.shift());
   });
   const chosen = [logic, math, drawing];
   const report = await run(chosen, undefined, (progress) => updates.push(progress));
+  assert.equal(report.protocol, "Responses");
   assert.deepEqual(sent, chosen.map((q) => q.prompt));
   assert.deepEqual(updates[0].results.map((r) => r.status), ["running", "pending", "pending"]);
   assert.deepEqual(report.results.map((r) => r.status), ["passed", "failed", "manual"]);
@@ -84,9 +94,7 @@ test("only sends selected prompts directly and never includes a key in the repor
 });
 
 test("redacts a key echoed in a response or model name", async (t) => {
-  t.mock.method(globalThis, "fetch", async () => Response.json({
-    model: config.apiKey, choices: [{ message: { content: "echo " + config.apiKey } }],
-  }));
+  t.mock.method(globalThis, "fetch", async () => textResponse("echo " + config.apiKey, config.apiKey));
   const report = await run([logic]);
   assert.equal(JSON.stringify(report).includes(config.apiKey), false);
   assert.equal(report.results[0].output, "echo [已隐藏]");
@@ -102,7 +110,7 @@ test("401 stops the queue and does not persist the response body", async (t) => 
 });
 
 test("malformed JSON, missing content and network errors are not grading failures", async (t) => {
-  const responses = [new Response("<html>bad route</html>"), Response.json({ choices: [] })];
+  const responses = [new Response("<html>bad route</html>"), Response.json({ output: [] })];
   t.mock.method(globalThis, "fetch", async () => {
     if (responses.length) return responses.shift();
     throw new TypeError("network error");
@@ -125,7 +133,7 @@ test("stopping a test aborts the active request and the remaining queue", async 
   assert.deepEqual(report.results.map((r) => r.status), ["cancelled", "cancelled"]);
 });
 
-test("Responses only uses the explicit full URL, ignoring non-message output", async (t) => {
+test("accepts a full Responses URL and reads only assistant output text", async (t) => {
   const mock = t.mock.method(globalThis, "fetch", async (url, init) => {
     assert.equal(url.pathname, "/v1/responses");
     assert.deepEqual(JSON.parse(init.body), {
@@ -133,7 +141,8 @@ test("Responses only uses the explicit full URL, ignoring non-message output", a
     });
     return Response.json({ output: [
       { type: "reasoning", summary: [] },
-      { type: "message", content: [{ type: "output_text", text: "9.9" }] },
+      { type: "message", role: "user", content: [{ type: "output_text", text: "ignored" }] },
+      { type: "message", role: "assistant", content: [{ type: "output_text", text: "9." }, { type: "output_text", text: "9" }] },
     ] });
   });
   const report = await runBenchmark({ ...config, baseUrl: "https://relay.example/v1/responses/" },
@@ -145,11 +154,21 @@ test("Responses only uses the explicit full URL, ignoring non-message output", a
 
 test("incomplete responses do not influence the score", async (t) => {
   t.mock.method(globalThis, "fetch", async () => Response.json({
-    choices: [{ finish_reason: "length", message: { content: "9." } }],
+    status: "incomplete", output_text: "9.9",
   }));
   const report = await run([math]);
   assert.equal(report.results[0].status, "error");
   assert.equal(summarize(report.results).score, null);
+});
+
+test("supports flattened Responses text and never retries a legacy chat endpoint", async (t) => {
+  const mock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ status: "completed", output_text: "9.9" }));
+  const report = await runBenchmark({ ...config, baseUrl: "https://relay.example/v1/chat/completions" },
+    bank, [math], new AbortController().signal, () => {});
+  assert.equal(report.results[0].status, "passed");
+  assert.equal(mock.mock.callCount(), 1);
+  assert.equal(mock.mock.calls[0].arguments[0].pathname, "/v1/responses");
 });
 
 test("comparison uses graded, matching prompts and reference answers on both sides", () => {

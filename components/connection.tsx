@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from "react";
 import {
-  ChevronDown, CircleHelp, Eye, EyeOff, KeyRound, Link2, Play, RotateCcw,
+  ChevronDown, CircleHelp, Eye, EyeOff, KeyRound, Link2, LoaderCircle, Play, RefreshCw, RotateCcw, Search,
   ShieldCheck, SlidersHorizontal, Square,
 } from "lucide-react";
 import { modelNames, type Config } from "@/lib/benchmark";
+import { ModelPicker } from "./model-picker";
 import type { useConnection } from "./use-connection";
 
 function ModelMark() {
@@ -17,10 +18,11 @@ function ModelMark() {
 }
 
 export function Connection({
-  connection, errors, selectedCount, running, update, reset, save, start, stop, showHelp,
+  connection, errors, selectedCount, running, update, reset, save, loadModels, start, stop, showHelp,
 }: {
   connection: ReturnType<typeof useConnection>;
   save: () => void;
+  loadModels: () => Promise<boolean>;
   errors: Partial<Record<keyof Config, string>>;
   selectedCount: number;
   running: boolean;
@@ -31,13 +33,31 @@ export function Connection({
   showHelp: () => void;
 }) {
   const { config, remember, saved, warning, restoring, changeRemember } = connection;
+  const { models, loadingModels, modelError, cancelModels } = connection;
   const disabled = running || restoring;
   const [visible, setVisible] = useState(false);
   const [typingModel, setTypingModel] = useState(false);
-  const custom = typingModel || !modelNames.includes(config.model);
+  const [picking, setPicking] = useState(false);
+  const available = models.length ? models : modelNames;
+  const custom = typingModel || !available.includes(config.model);
+
+  async function discover() {
+    if (await loadModels()) {
+      setTypingModel(false);
+      // Don't interrupt a guide or prompt preview opened while waiting for the relay.
+      if (!document.querySelector("dialog[open]")) setPicking(true);
+    }
+  }
+
+  function selectModel(id: string) {
+    setPicking(false);
+    setTypingModel(!id);
+    update("model", id);
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!running && selectedCount) start();
+    if (!disabled && !loadingModels && selectedCount) start();
   }
 
   return (
@@ -56,6 +76,7 @@ export function Connection({
             <button className="help" type="button" aria-label="Base URL 填写说明" title="Base URL 填写说明" onClick={showHelp}>
               <CircleHelp size={15} />
             </button>
+            <span className="protocol-label">Responses API</span>
           </div>
           <div className="input-shell">
             <Link2 size={19} />
@@ -71,7 +92,7 @@ export function Connection({
             <label htmlFor="apiKey">API Key</label>
             <div className="remember-options">
               {remember && saved && <span role="status">已保存</span>}
-              {remember && !saved && config.apiKey && !running && (
+              {remember && !saved && config.apiKey && !running && !loadingModels && (
                 <button type="button" className="text-button" onClick={save}>立即保存</button>
               )}
               <label title="开始测试时加密保存。取消勾选可删除本机保存的密钥。">
@@ -96,24 +117,42 @@ export function Connection({
           {warning && <p role="alert" className="error">{warning}</p>}
         </div>
         <div className="field">
-          <div className="label-line"><label htmlFor="modelSelect">测试模型</label></div>
+          <div className="label-line model-label">
+            <label htmlFor="modelSelect">测试模型</label>
+            {models.length > 0 && (
+              <button type="button" className="model-count" disabled={disabled || loadingModels}
+                aria-label={`搜索已获取的 ${models.length} 个模型`} onClick={() => setPicking(true)}>
+                <Search size={12} />{models.length} 个
+              </button>
+            )}
+            {loadingModels ? (
+              <button type="button" className="text-button" onClick={cancelModels} aria-label="取消获取模型">
+                <LoaderCircle className="spinner" size={14} />获取中 · 取消
+              </button>
+            ) : (
+              <button type="button" className="text-button" onClick={discover} disabled={disabled}>
+                <RefreshCw size={14} />{models.length ? "刷新模型" : "获取模型"}
+              </button>
+            )}
+          </div>
           <div className="input-shell model-select">
             <ModelMark />
-            <select id="modelSelect" value={custom ? "" : config.model} disabled={disabled}
-              onChange={(e) => { setTypingModel(!e.target.value); update("model", e.target.value); }}>
-              {modelNames.map((name) => <option value={name} key={name}>{name.toUpperCase()}</option>)}
+            <select id="modelSelect" value={custom ? "" : config.model} disabled={disabled || loadingModels}
+              onChange={(e) => selectModel(e.target.value)}>
+              {available.map((name) => <option value={name} key={name}>{models.length ? name : name.toUpperCase()}</option>)}
               <option value="">自定义模型 ID</option>
             </select>
             <ChevronDown size={17} />
           </div>
           {custom && (
             <div className="input-shell custom-model">
-              <input type="text" id="model" aria-label="自定义模型 ID" spellCheck={false}
-                placeholder="输入模型 ID" disabled={disabled} value={config.model}
+              <input type="text" id="model" aria-label="自定义模型 ID" spellCheck={false} autoFocus={typingModel}
+                placeholder="输入模型 ID" disabled={disabled || loadingModels} value={config.model}
                 aria-invalid={!!errors.model} onChange={(e) => update("model", e.target.value)} />
             </div>
           )}
           {errors.model && <p role="alert" className="error">{errors.model}</p>}
+          {modelError && <p role="alert" className="error">{modelError}</p>}
         </div>
         <div className="form-bottom">
           {running ? (
@@ -121,7 +160,7 @@ export function Connection({
               <Square size={15} fill="currentColor" />停止测试
             </button>
           ) : (
-            <button type="submit" className="primary" disabled={restoring || !selectedCount}>
+            <button type="submit" className="primary" disabled={restoring || loadingModels || !selectedCount}>
               <Play size={17} fill="currentColor" strokeWidth={2.5} />
               {selectedCount ? <>开始测试 <span className="count">({selectedCount} 题)</span></> : "请先选择题目"}
             </button>
@@ -129,6 +168,9 @@ export function Connection({
           <p className="privacy"><ShieldCheck size={16} />密钥仅发往指定中转站，不上传本站</p>
         </div>
       </form>
+      {picking && models.length > 0 && (
+        <ModelPicker models={models} current={config.model} select={selectModel} close={() => setPicking(false)} />
+      )}
     </section>
   );
 }

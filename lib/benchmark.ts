@@ -3,6 +3,7 @@ import type { Bank, Question } from "./banks";
 export const modelNames = ["gpt-5.6", "gpt-6.0", "gpt-6.1", "gpt-6.2", "gpt-6.3"];
 export const defaults = { baseUrl: "", apiKey: "", model: modelNames[0] };
 export type Config = typeof defaults;
+type Credentials = Pick<Config, "baseUrl" | "apiKey">;
 
 export type Status = "pending" | "running" | "passed" | "failed" | "manual" | "error" | "skipped" | "cancelled";
 export type Result = {
@@ -25,7 +26,7 @@ export type Report = {
   results: Result[];
 };
 
-export function endpointFor(value: string) {
+export function endpointFor(value: string, resource: "test" | "models" = "test") {
   const raw = value.trim();
   if (!/^https?:\/\//i.test(raw) || /[?#\\\s]/.test(raw)) return null;
   try {
@@ -33,14 +34,15 @@ export function endpointFor(value: string) {
     const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
     if (url.username || url.password || (url.protocol !== "https:" && !local)) return null;
     const path = url.pathname.replace(/\/+$/, "") || "/v1";
-    url.pathname = /\/(?:chat\/completions|responses)$/.test(path) ? path : path + "/chat/completions";
+    const base = path.replace(/\/(?:chat\/completions|responses|models)$/, "");
+    url.pathname = base + (resource === "models" ? "/models" : "/responses");
     return url;
   } catch {
     return null;
   }
 }
 
-export function validate(config: Config) {
+export function validateCredentials(config: Credentials) {
   const errors: Partial<Record<keyof Config, string>> = {};
   const key = config.apiKey.trim();
   const endpoint = endpointFor(config.baseUrl);
@@ -51,13 +53,19 @@ export function validate(config: Config) {
     errors.baseUrl = "请填写中转站地址，不能向本站发送 API Key";
   if (!key) errors.apiKey = "请输入 API Key";
   else if (!/^[\x21-\x7e]+$/.test(key)) errors.apiKey = "密钥不能包含空格或非英文符号";
-  if (!config.model.trim()) errors.model = "请输入中转站提供的模型 ID";
   if (key && !errors.apiKey) {
     if (config.baseUrl.includes(key) || config.baseUrl.includes(encodeURIComponent(key))) {
-      errors.baseUrl = "地址中含有 API Key，请移除后再测试";
+      errors.baseUrl = "地址中含有 API Key，请先移除";
     }
-    if (config.model.includes(key)) errors.model = "请从模型 ID 中移除 API Key";
   }
+  return errors;
+}
+
+export function validate(config: Config) {
+  const errors = validateCredentials(config);
+  const key = config.apiKey.trim();
+  if (!config.model.trim()) errors.model = "请输入中转站提供的模型 ID";
+  else if (key && config.model.includes(key)) errors.model = "请从模型 ID 中移除 API Key";
   return errors;
 }
 
@@ -89,7 +97,7 @@ function readOutput(items: unknown) {
   if (!Array.isArray(items)) return "";
   const text: string[] = [];
   for (const item of items) {
-    if (item?.type !== "message" || !Array.isArray(item.content)) continue;
+    if (item?.type !== "message" || (item.role && item.role !== "assistant") || !Array.isArray(item.content)) continue;
     for (const part of item.content) {
       if (part?.type === "output_text" && typeof part.text === "string") text.push(part.text);
     }
@@ -109,12 +117,57 @@ function httpError(status: number) {
   return `HTTP ${status} · ${messages[status] ?? "中转站请求失败，请检查服务状态。"}`;
 }
 
+const directRequest = {
+  cache: "no-store",
+  credentials: "omit",
+  redirect: "error",
+  referrerPolicy: "no-referrer",
+} as const;
+
+export async function fetchModels(config: Credentials, stop: AbortSignal) {
+  const endpoint = endpointFor(config.baseUrl, "models");
+  const issues = validateCredentials(config);
+  if (!endpoint || issues.baseUrl || issues.apiKey) {
+    return { error: issues.baseUrl || issues.apiKey || "请检查接口配置" };
+  }
+
+  const key = config.apiKey.trim();
+  const timeout = AbortSignal.timeout(15_000);
+  try {
+    const response = await fetch(endpoint, {
+      ...directRequest,
+      method: "GET",
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.any([stop, timeout]),
+    });
+    if (response.status === 404 || response.status === 405) {
+      return { error: "未找到模型列表接口，请核对地址或手动输入模型 ID。" };
+    }
+    if (!response.ok) return { error: httpError(response.status) };
+    const body = await response.json();
+    const entries = Array.isArray(body) ? body : body?.data ?? body?.models;
+    if (body?.error || !Array.isArray(entries)) {
+      return { error: "接口未返回模型列表，请检查地址或手动输入模型 ID。" };
+    }
+    const ids = new Set<string>();
+    for (const item of entries) {
+      const id = typeof item === "string" ? item : item?.id;
+      if (typeof id !== "string" || !id.trim() || id.includes(key) || /[\r\n]/.test(id)) continue;
+      ids.add(id.trim());
+    }
+    if (!ids.size) return { error: "未获取到可用模型，请检查密钥权限或手动输入模型 ID。" };
+    const order = new Intl.Collator("en", { numeric: true });
+    return { models: [...ids].sort(order.compare) };
+  } catch (error) {
+    if (stop.aborted) return { error: "已取消获取模型" };
+    if (timeout.aborted) return { error: "获取模型超时，请稍后重试。" };
+    if (error instanceof SyntaxError) return { error: "接口未返回有效 JSON，请检查 Base URL。" };
+    return { error: "无法获取模型，请检查网络和中转站的跨域设置（CORS）。" };
+  }
+}
+
 async function ask(endpoint: URL, config: Config, question: Question, stop: AbortSignal) {
   const key = config.apiKey.trim();
-  const responses = endpoint.pathname.endsWith("/responses");
-  const input = responses
-    ? { input: question.prompt, store: false }
-    : { messages: [{ role: "user", content: question.prompt }] };
   const clean = (text: string) => text.replaceAll(key, "[已隐藏]");
   const timeout = AbortSignal.timeout(90_000);
   const signal = AbortSignal.any([stop, timeout]);
@@ -125,28 +178,25 @@ async function ask(endpoint: URL, config: Config, question: Question, stop: Abor
   });
   try {
     const response = await fetch(endpoint, {
+      ...directRequest,
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${key}`,
       },
-      body: JSON.stringify({ model: config.model.trim(), ...input, stream: false }),
-      cache: "no-store",
-      credentials: "omit",
-      redirect: "error",
-      referrerPolicy: "no-referrer",
+      body: JSON.stringify({ model: config.model.trim(), input: question.prompt, store: false, stream: false }),
       signal,
     });
     if (!response.ok) return failure(httpError(response.status), response.status < 500);
     const data = await response.json();
-    const choice = data?.choices?.[0];
     if (data?.error) return failure("接口返回错误，请检查模型权限和中转站状态。");
-    if (data?.status === "incomplete" || choice?.finish_reason === "length") {
+    if (data?.status === "incomplete") {
       return failure("模型回答被截断，本题不计分。", false);
     }
-    const message = responses ? readOutput(data?.output) : choice?.message?.content;
+    if (data?.status && data.status !== "completed") return failure("模型未完成本次响应，本题不计分。", false);
+    const message = readOutput(data?.output) || data?.output_text;
     if (typeof message !== "string" || !message.trim()) {
-      return failure("没有收到文本回答，请核对接口路径和模型是否支持非流式响应。");
+      return failure("没有收到文本回答，请确认中转站和所选模型支持 Responses API。");
     }
     const output = clean(message.trim());
     const tokens = data.usage?.total_tokens;
@@ -184,7 +234,7 @@ export async function runBenchmark(
     id: crypto.randomUUID(),
     started: Date.now(),
     bank: `${bank.name} ${bank.version}`,
-    protocol: endpoint.pathname.endsWith("/responses") ? "Responses" : "Chat Completions",
+    protocol: "Responses",
     host: endpoint.host.replaceAll(key, "[已隐藏]"),
     model: config.model.trim().replaceAll(key, "[已隐藏]"),
     results: questions.map((question) => ({ question, status: "pending" })),
