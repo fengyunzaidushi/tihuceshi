@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="230" viewBox="0 0 700 230" fill="none" stroke="#20222a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <g id="wheel">
+      <circle r="42.5" stroke-width="4.8"/>
+      <circle r="38" stroke-width="1.1" stroke="#70747a"/>
+      <g stroke-width="1.1" opacity=".6">
+        <path d="M-38 0H38M0 38V-38M-27 -27l54 54M27 -27l-54 54M-35 -14.5l70 29M-14.5 -35l29 70M-35 14.5l70 -29M14.5 -35l-29 70"/>
+      </g>
+      <circle r="4" fill="#fff"/>
+    </g>
+  </defs>
+  <path d="M246 207h293" stroke-width="2"/>
+  <ellipse cx="385" cy="207" rx="77" ry="2.5" fill="#20222a" opacity=".22" stroke="none"/>
+  <use href="#wheel" x="314" y="162"/>
+  <use href="#wheel" x="462" y="162"/>
+  <!-- bike -->
+  <path d="M381 165l18 -13m-6 0h14" stroke-width="4.6"/>
+  <path d="M369 105l32 16q6 4 2 11l-11 15q20 -6 24 1q-5 1 -8 4h-21q-6 0 -4 -7l9 -17 -40 -15" fill="#ff9e30"/>
+  <path d="M391 146l-4 2m12 -21 -3 7" stroke-width="1.6"/>
+  <path d="M356 106L381 165M459 161L433 96 451 93" stroke-width="5"/>
+  <path id="frame" d="M314 162L362 118L440 117 381 165 314 162M362 118L381 165M440 117 452 151Q455 159 462 162" stroke-width="8.3"/>
+  <path d="M314 162L362 118L440 117 381 165 314 162M362 118L381 165M440 117 452 151Q455 159 462 162" stroke="#ff7326" stroke-width="3.1"/>
+  <path d="M350 105l24 1q5 0 4 3l-30 3q-9 0 -9 -6Z" fill="#24262c"/>
+  <path d="M445 93q21 -3 19 10q-1 8 -11 9" stroke-width="5.7"/>
+  <path d="M462 101l-2 3" stroke="white" stroke-width="1.5"/>
+  <path d="M314 156l67 -3a12 12 0 1 1 0 24l-67 -9a6 6 0 1 1 0 -12Z" stroke-width="1.7" fill="#20222a" fill-opacity=".12"/>
+  <circle cx="314" cy="162" r="3.2" fill="#fff"/>
+  <circle cx="381" cy="165" r="10" fill="#fff"/>
+  <circle cx="381" cy="165" r="5" stroke-width="2.5"/>
+  <path d="M381 165l-18 13m-9 1h19" stroke-width="4.4"/>
+  <!-- legs & webbed foot -->
+  <path d="M348 100q-3 13 11 19l17 9 -23 41q-6 8 1 9l26 0q-2 -7 -12 -8l-5 -1 25 -36q5 -8 -2 -14l-18 -17" fill="#ffa334"/>
+  <path d="M365 175l8 -1m-5 -45 -8 -4" stroke-width="1.6"/>
+  <!-- tail -->
+  <path d="M335 78Q310 81 286 70q-1 9 19 19l-13 -2q5 10 27 11l-10 3q12 6 27 -1" fill="#27282e"/>
+  <path d="M300 80l16 7m-10 6 14 1" stroke="white" stroke-width="1.6"/>
+  <path d="M410 62C404 78 408 93 391 104Q380 113 364 110C343 109 324 102 316 84C329 74 342 65 355 64Q369 62 375 44Q375 28 383 25Q378 22 372 23Q374 18 384 18L379 11Q386 10 393 15C409 9 420 19 425 32L413 53Z" fill="#fffefc"/>
+  <path d="M326 87Q341 108 366 107Q369 109 381 106L374 100Z" fill="#d4d6d7" stroke="none"/>
+  <path d="M365 62Q339 43 320 55T272 49L286 47 281 36Q306 51 328 40Q348 33 372 52" fill="#ff6423"/>
+  <path d="M367 54q-19 -21 -38 -14q-8 3 -20 3" stroke="#ffb166" stroke-width="1.8"/>
+  <path d="M368 54Q352 50 332 60L321 64Q335 69 350 62L368 63" fill="#f0551b"/>
+  <path d="M372 48Q384 61 411 59L408 72Q382 73 366 59Z" fill="#ff6926"/>
+  <path d="M370 49q-10 -5 -11 6q0 10 12 7l4 -7Z" fill="#ff8a2b" stroke-width="2.5"/>
+  <path d="M381 61l6 3m9 2 6 0" stroke="#ffe2ac" stroke-width="1.9"/>
+  <!-- pelican bill -->
+  <path d="M410 40Q406 72 449 70C479 69 499 58 518 52L420 34Z" fill="#ff7826"/>
+  <path d="M423 53q5 11 25 11" stroke="#ffb762" stroke-width="3"/>
+  <path d="M415 29C437 31 482 35 512 47Q528 53 516 58L513 54C483 50 449 53 411 43Q406 35 415 29Z" fill="#ffac33"/>
+  <path d="M432 35q36 5 55 10" stroke="#ffdb88" stroke-width="2"/>
+  <path d="M423 35l5 1" stroke-width="2.1"/>
+  <circle cx="401" cy="31" r="4.4" fill="#15171b" stroke="none"/>
+  <circle cx="402.3" cy="29.7" r="1.15" fill="#fff" stroke="none"/>
+  <path d="M395 24q4 -4 9 -2" stroke-width="2.2"/>
+  <path d="M392 44l6 -2m-7 -3 3 -1" stroke="#ffb488" stroke-width="2.5"/>
+  <!-- wing -->
+  <path d="M342 83q7 -19 31 -11C395 80 403 89 430 87Q445 85 447 93Q448 98 441 98Q440 103 432 101Q428 105 422 102Q394 102 376 98Q345 98 342 84" fill="#23252c"/>
+  <path d="M341 84Q354 62 377 73Q393 83 414 87L398 88Q402 93 411 95L392 94L399 99Q358 99 343 91" fill="#fffefc" stroke="none"/>
+  <path d="M341 83Q353 60 378 73Q399 88 429 87M339 87q25 17 83 15m-65 -21 5 -2m6 5 6 -1m-12 7 5 -1" stroke-width="2.6"/>
+  <path d="M441 98l-5 -2m-4 5 -6 -4" stroke="#fff" stroke-width="1.75"/>
+  <!-- speed strokes -->
+  <path d="M249 78h28m-19 10h16m-31 14h36m-54 0h8m8 34h18m-10 10h17" stroke-width="2.1" stroke="#8c9096"/>
+</svg>

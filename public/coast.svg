@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="230" viewBox="0 0 700 230" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ffb16b"/><stop offset="1" stop-color="#ffe2b4"/>
+    </linearGradient>
+    <linearGradient id="fade">
+      <stop stop-color="white" stop-opacity="0"/><stop offset=".23" stop-color="white"/><stop offset=".87" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="shore"><path fill="url(#fade)" d="M0 0h700v230H0z"/></mask>
+    <g id="feathers" stroke="#878d97" stroke-width="2">
+      <path d="M0 1Q8 -2 13 6Q17 -2 26 -3"/>
+    </g>
+    <g id="rushes" stroke="#848992" stroke-width="1.5">
+      <path d="M0 0Q-2 -14 -10 -19Q-3 -17 2 -6Q-1 -23 4 -30Q4 -17 7 -6Q10 -20 18 -25Q12 -15 11 -5Q19 -15 26 -14Q14 -7 14 0" fill="#e0e3e4"/>
+      <path d="M-4 0Q-10 -10 -21 -10Q-13 -7 -10 0M-15 0l-3 -2M20 -1l9 -5M-1 -28l-3 -7M20 -20l5 -4"/>
+    </g>
+  </defs>
+  <g mask="url(#shore)">
+    <circle cx="391" cy="110" r="96" fill="url(#sun)"/>
+    <!-- Low coastal clouds -->
+    <g stroke="#c7cbd0" stroke-width="1.65">
+      <path d="M42 112H96Q99 107 109 108C117 85 150 82 158 103Q171 102 177 112H193M124 119h55m9 0h5m-113 0h30"/>
+      <path d="M213 62H235Q240 54 250 56Q254 44 269 45C274 26 310 19 320 44Q334 44 337 55H352M260 52h25m-55 17h27m9 0h17"/>
+      <path d="M484 98H512Q517 90 527 90Q534 75 550 78C566 47 606 56 613 81Q633 79 643 98H691M559 105h56m-108 0h15m-12 -17h10m113 18h14"/>
+      <path d="M33 152Q64 142 93 146Q113 127 151 131Q180 124 201 139Q239 135 271 153M466 150Q510 133 534 140Q559 120 597 126Q625 109 642 120Q679 119 700 126" fill="#eef0f1"/>
+      <path d="M92 154L115 144L133 142L152 148L160 147L180 154M525 152L544 147L578 142L595 144L621 132L636 130L660 122"/>
+    </g>
+    <g stroke="#b6bcc1" stroke-width="1.6">
+      <path d="M5 155H696 M0 161h69m9 0h31m60 0h32m33 0h77m-23 6h73m48 -5h108m9 -1h37m17 0h107"/>
+      <path d="M6 172h132m12 0h10m50 -1h32m8 0h17m-185 7h31m13 0h56m18 3h32m9 -2h86m172 -5h18m8 -4h70m-67 9h50m71 -10h75"/>
+      <path d="M77 190h62m8 0h70m18 -3h32m206 1h94m-34 -3h58m-416 -19h44m-185 20h41"/>
+    </g>
+    <g stroke="#777e87" stroke-width="1.7">
+      <!-- Headland and beacon -->
+      <path d="M117 161l19 -3 11 -11 14 -3 7 -7 16 1 6 -6 25 2 6 4 17 5 9 10 12 2 7 6Z" fill="#e2e5e7"/>
+      <path d="M128 161l16 -5 6 -8 8 -1m-4 14 11 -11 7 1 5 -6 15 -1 10 -7m-4 6 7 -5 14 2 5 7 10 2 7 10m8 -4 7 5"/>
+      <path d="M168 148l-6 6m12 -6 -5 6m19 -5 -6 7m12 -8 -7 8m12 -6 -5 6m24 -13 3 6m-13 -7 -1 4m-4 4 -3 5m16 0 -4 -2"/>
+      <path d="M187 136l6 -44h14l6 44q-12 3 -26 0Z" fill="#fafafa"/>
+      <path d="M190 111l2 -9 16 -4 1 9zm-2 18 1 -9 21 -5 1 9z" fill="#a7adb4"/>
+      <path d="M194 91V80h12v11zm-4 -11 10 -7 10 7zm10 -7v-5m-12 19v5h24v-5m-24 1h24m-12 -6v6"/>
+      <path d="M197 137v-5a3 3 0 0 1 6 0v5" fill="#777e87"/>
+      <path d="M215 136v-11h13v15m-14 -15 7 -7 8 7zm7 4v3m-40 5 1 -11m-4 5 2 -8m-5 13 -4 -7"/>
+    </g>
+    <use href="#feathers" transform="translate(136 61) rotate(-7) scale(.8)"/>
+    <use href="#feathers" transform="translate(158 42) rotate(14) scale(.5)"/>
+    <use href="#feathers" transform="translate(539 44) rotate(-6) scale(.93)" stroke="#5f6670"/>
+    <use href="#feathers" transform="translate(571 28) rotate(10) scale(.6)"/>
+    <use href="#feathers" transform="translate(603 44) rotate(-12) scale(.52)"/>
+    <path d="M0 200Q110 200 161 198Q222 191 256 200H519Q549 189 574 191Q603 177 638 187Q654 172 700 180V206H0Z" fill="#e0e3e5"/>
+    <path d="M0 200Q110 200 161 198Q222 191 256 200H519Q549 189 574 191Q603 177 638 187Q654 172 700 180" stroke="#969ca3" stroke-width="1.7"/>
+    <use href="#rushes" transform="translate(602 190) rotate(-4) scale(1.05)"/>
+    <use href="#rushes" transform="translate(570 198) scale(-.68 .7)"/>
+    <use href="#rushes" transform="translate(160 199) scale(-.64 .58)"/>
+    <use href="#rushes" transform="translate(116 200) scale(.42)"/>
+    <path d="M204 201l-5 -8m10 8 -1 -12m6 11 5 -9m337 6 -8 -5m-6 9 -7 -2m100 -9 16 -5m-34 16 6 -5m-33 3 -4 -1" stroke="#90969c" stroke-width="1.8"/>
+    <path d="M11 206H686m-517 7h88m-138 0h28m107 7h68m23 -6h57m-18 8h41m69 -7h75m26 0h8m-86 6h23m83 -10h56" stroke="#9ba1a9" stroke-width="1.65"/>
+  </g>
+</svg>
